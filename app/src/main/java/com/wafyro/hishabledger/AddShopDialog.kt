@@ -5,51 +5,52 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import kotlinx.coroutines.launch
 
+/**
+ * Refined Add & Edit Account screen with custom icons, Shop/Person segment control,
+ * phone contact picker, and smart duplicate-account warning.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddShopDialog(
     onDismiss: () -> Unit,
     editing: Shop? = null,
-    /** Accounts that look like the one being saved (same name or phone); empty means no warning is needed. */
     similar: (name: String, phone: String) -> List<Shop> = { _, _ -> emptyList() },
     balanceOf: (String) -> Long = { 0L },
     onOpenExisting: (Shop) -> Unit = {},
     onSave: (String, String, String, Long, PartyType) -> Unit
 ) {
+    val c = HishabThemeTokens.colors
     val bn = AppLanguage.isBangla
+    val haptic = rememberHaptic()
+    val context = LocalContext.current
+
     var name by remember { mutableStateOf(editing?.name ?: "") }
     var phone by remember { mutableStateOf(editing?.phone ?: "") }
     var address by remember { mutableStateOf(editing?.address ?: "") }
     var opening by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(editing?.type ?: PartyType.SHOP) }
-    val emerald = MaterialTheme.colorScheme.primary
-    val emeraldDark = MaterialTheme.colorScheme.primary
-    val mint = MaterialTheme.colorScheme.surfaceVariant
-    val ink = MaterialTheme.colorScheme.onSurface
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val context = LocalContext.current
+    var similarFound by remember { mutableStateOf<List<Shop>>(emptyList()) }
+    var isSaving by remember { mutableStateOf(false) }
+
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
         if (uri != null) runCatching {
@@ -67,190 +68,259 @@ fun AddShopDialog(
             }
         }
     }
+
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = emerald,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        focusedLabelColor = emerald,
-        cursorColor = emerald,
-        focusedContainerColor = MaterialTheme.colorScheme.surface,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+        focusedBorderColor = c.brand,
+        unfocusedBorderColor = c.hairline,
+        focusedLabelColor = c.brand,
+        cursorColor = c.brand,
+        focusedContainerColor = c.surfaceElevated,
+        unfocusedContainerColor = c.surfaceElevated
     )
 
-    var similarFound by remember { mutableStateOf<List<Shop>>(emptyList()) }
-    fun doSave() = onSave(name.trim(), phone.trim(), address.trim(), opening.toLongOrNull() ?: 0L, type)
-    // Same name or phone as an existing account? Ask first instead of silently creating a twin.
+    fun doSave() {
+        if (isSaving) return
+        val parsedOpening = if (editing == null) SafeMoney.parseOptionalNonNegativeAmount(opening) ?: return else 0L
+        isSaving = true
+        haptic()
+        onSave(name.trim(), phone.trim(), address.trim(), parsedOpening, type)
+    }
+
     fun attemptSave() {
         val matches = similar(name, phone)
         if (matches.isEmpty()) doSave() else similarFound = matches
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = c.background,
         topBar = {
             TopAppBar(
                 modifier = Modifier.statusBarsPadding(),
+                colors = hishabTopBarColors(),
                 title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(if (editing != null) { if (bn) "হিসাব এডিট" else "Edit Account" } else "Add New", fontWeight = FontWeight.Bold, color = ink)
-                        Text(if (editing != null) { if (bn) "নাম, ফোন ও ঠিকানা বদলান" else "Update name, phone and address" } else "Create a ledger account", style = MaterialTheme.typography.labelMedium, color = muted)
+                    Column {
+                        Text(
+                            text = if (editing != null) { if (bn) "হিসাব এডিট" else "Edit Account" } else { if (bn) "নতুন হিসাব" else "New Account" },
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = c.textPrimary
+                        )
+                        Text(
+                            text = if (editing != null) { if (bn) "নাম, ফোন ও ঠিকানা আপডেট করুন" else "Update account details" } else { if (bn) "দোকান বা ব্যক্তির হিসাব খুলুন" else "Create a ledger account" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.textMuted
+                        )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Outlined.ArrowBack, contentDescription = "Back", tint = ink)
+                        Icon(HishabIcons.Close, contentDescription = tr("Close", "বন্ধ করুন"))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 windowInsets = WindowInsets(0, 0, 0, 0)
             )
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 10.dp) {
+            Surface(color = c.glassSurface) {
                 Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(0.6.dp, c.hairline)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedButton(
+                    HishabSecondaryButton(
+                        text = if (bn) "বাতিল" else "Cancel",
                         onClick = onDismiss,
-                        modifier = Modifier.weight(0.85f).height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink)
-                    ) { Text("Cancel", fontWeight = FontWeight.SemiBold) }
-                    Button(
+                        modifier = Modifier.weight(0.8f)
+                    )
+                    HishabPrimaryButton(
+                        text = if (editing != null) { if (bn) "সংরক্ষণ" else "Save Changes" } else { if (bn) "হিসাব সংরক্ষণ" else "Save Account" },
+                        icon = HishabIcons.Check,
+                        enabled = name.isNotBlank() && !isSaving,
                         onClick = { attemptSave() },
-                        modifier = Modifier.weight(1.3f).height(54.dp),
-                        enabled = name.isNotBlank(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = emerald, disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
-                    ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (editing != null) { if (bn) "পরিবর্তন সংরক্ষণ" else "Save Changes" } else "Save Account", fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier.weight(1.3f)
+                    )
                 }
             }
         }
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
-                .imePadding().padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Soft emerald header card adds hierarchy without changing the existing workflow.
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = mint),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            // Subtle Branded Header Card
+            LayeredCard(
+                containerColor = if (type == PartyType.PERSON) c.champagneSoft else c.brandSoft,
+                cornerRadius = 22.dp,
+                contentPadding = PaddingValues(18.dp)
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Box(
-                        Modifier.size(54.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(17.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.MenuBook, contentDescription = null, tint = emeraldDark, modifier = Modifier.size(29.dp)) }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (editing != null) { if (bn) "তথ্য ঠিক করুন" else "Edit details" } else "A fresh start", fontWeight = FontWeight.Bold, color = ink, style = MaterialTheme.typography.titleMedium)
-                        Text(if (editing != null) { if (bn) "আগের বাকি এখানে এডিট করা যায় না।" else "Previous due can't be edited here." } else "Keep names and balances organised in one place.", color = muted, style = MaterialTheme.typography.bodySmall)
+                    GlossIconTile(
+                        icon = if (type == PartyType.PERSON) HishabIcons.Person else HishabIcons.Shop,
+                        size = 50.dp,
+                        iconSize = 24.dp,
+                        cornerRadius = 16.dp,
+                        containerColor = c.surface.copy(alpha = if (c.isDark) 0.45f else 0.9f),
+                        tint = if (type == PartyType.PERSON) c.champagne else c.brand
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = if (editing != null) (if (bn) "তথ্য পরিবর্তন" else "Edit details") else (if (bn) "নতুন শুরু" else "A fresh ledger"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.textPrimary
+                        )
+                        Text(
+                            text = if (editing != null) {
+                                if (bn) "আগের বাকি এখান থেকে পরিবর্তন করা যায় না।" else "Previous due stays preserved in its own entry."
+                            } else {
+                                if (bn) "সব তথ্য শুধু আপনার ফোনে অফলাইনে সংরক্ষিত থাকবে।" else "Stored securely and privately on this device."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
+                        )
                     }
                 }
             }
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("Account details", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = ink)
-                        Text("Choose the account type and add the details below.", style = MaterialTheme.typography.bodySmall, color = muted)
-                    }
+            // Form Card
+            LayeredCard(cornerRadius = 24.dp, contentPadding = PaddingValues(18.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+                    // Segmented Shop / Person toggle
                     Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp)).padding(5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(c.surfaceSubtle)
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val shopSelected = type == PartyType.SHOP
-                        Surface(
-                            modifier = Modifier.weight(1f).height(48.dp).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { type = PartyType.SHOP },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (shopSelected) mint else Color.Transparent,
-                            border = if (shopSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null
-                        ) {
-                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Storefront, contentDescription = null, tint = if (shopSelected) emeraldDark else muted, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Shop", color = if (shopSelected) emeraldDark else muted, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        val personSelected = type == PartyType.PERSON
-                        Surface(
-                            modifier = Modifier.weight(1f).height(48.dp).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { type = PartyType.PERSON },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (personSelected) mint else Color.Transparent,
-                            border = if (personSelected) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)) else null
-                        ) {
-                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Person, contentDescription = null, tint = if (personSelected) emeraldDark else muted, modifier = Modifier.size(19.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text("Person", color = if (personSelected) emeraldDark else muted, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
+                        PartySegment(
+                            label = if (bn) "দোকান" else "Shop",
+                            icon = HishabIcons.Shop,
+                            selected = type == PartyType.SHOP,
+                            onClick = { haptic(); type = PartyType.SHOP },
+                            modifier = Modifier.weight(1f)
+                        )
+                        PartySegment(
+                            label = if (bn) "ব্যক্তি" else "Person",
+                            icon = HishabIcons.Person,
+                            selected = type == PartyType.PERSON,
+                            onClick = { haptic(); type = PartyType.PERSON },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     OutlinedTextField(
-                        value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (type == PartyType.PERSON) "Person's name *" else "Shop name *") },
-                        placeholder = { Text(if (type == PartyType.PERSON) "Enter person's name" else "Enter shop name", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
-                        leadingIcon = { Icon(if (type == PartyType.PERSON) Icons.Outlined.Person else Icons.Outlined.Storefront, contentDescription = null, tint = muted) },
-                        singleLine = true, shape = RoundedCornerShape(15.dp), colors = fieldColors
+                        value = name,
+                        onValueChange = { name = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (type == PartyType.PERSON) tr("Person's name *", "ব্যক্তির নাম *") else tr("Shop name *", "দোকানের নাম *")) },
+                        leadingIcon = { Icon(if (type == PartyType.PERSON) HishabIcons.Person else HishabIcons.Shop, null, tint = c.textMuted, modifier = Modifier.size(19.dp)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(15.dp),
+                        colors = fieldColors
                     )
+
                     OutlinedTextField(
-                        value = phone, onValueChange = { phone = it }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Phone (Optional)") }, placeholder = { Text("Enter phone number", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
-                        leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null, tint = emerald) },
-                        trailingIcon = { IconButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }) { Icon(Icons.Outlined.ContactPhone, contentDescription = "Choose from contacts", tint = emerald) } },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        shape = RoundedCornerShape(15.dp), colors = fieldColors
+                        value = phone,
+                        onValueChange = { phone = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Phone (Optional)", "ফোন নম্বর (ঐচ্ছিক)")) },
+                        leadingIcon = { Icon(HishabIcons.Phone, null, tint = c.brand, modifier = Modifier.size(19.dp)) },
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                runCatching {
+                                    contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                                }
+                            }) {
+                                Icon(HishabIcons.ContactCard, contentDescription = tr("Choose from contacts", "কন্টাক্ট থেকে বাছাই"), tint = c.brand, modifier = Modifier.size(20.dp))
+                            }
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = fieldColors
                     )
+
                     OutlinedTextField(
-                        value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Address (Optional)") }, placeholder = { Text("Enter address", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
-                        leadingIcon = { Icon(Icons.Outlined.LocationOn, contentDescription = null, tint = muted) },
-                        singleLine = true, shape = RoundedCornerShape(15.dp), colors = fieldColors
+                        value = address,
+                        onValueChange = { address = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(tr("Address (Optional)", "ঠিকানা (ঐচ্ছিক)")) },
+                        leadingIcon = { Icon(HishabIcons.Location, null, tint = c.textMuted, modifier = Modifier.size(19.dp)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(15.dp),
+                        colors = fieldColors
                     )
-                    if (editing == null) OutlinedTextField(
-                        value = opening, onValueChange = { opening = it.filter(Char::isDigit) }, modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Previous due (Optional)") }, placeholder = { Text("৳ 0", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
-                        leadingIcon = { Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = emerald) },
-                        supportingText = { Text("Amount already due before using Hishab Ledger.", color = muted) },
-                        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(15.dp), colors = fieldColors
-                    ) else Text(if (bn) "আগের বাকি (Previous Due) এডিট করা যাবে না।" else "Previous Due can't be edited.", style = MaterialTheme.typography.bodySmall, color = muted)
+
+                    if (editing == null) {
+                        OutlinedTextField(
+                            value = opening,
+                            onValueChange = { opening = it.filter(Char::isDigit).take(12) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(tr("Previous due (Optional)", "আগের বাকি (ঐচ্ছিক)")) },
+                            placeholder = { Text("৳ 0", color = c.textMuted) },
+                            leadingIcon = { Icon(HishabIcons.Wallet, null, tint = c.champagne, modifier = Modifier.size(19.dp)) },
+                            supportingText = { Text(tr("Existing balance before tracking in Hishab Ledger.", "আগের কোনো বাকি থাকলে লিখুন।"), color = c.textMuted) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(15.dp),
+                            colors = fieldColors
+                        )
+                    }
                 }
             }
-            Spacer(Modifier.height(6.dp))
         }
     }
 
-    if (similarFound.isNotEmpty()) SimilarAccountDialog(
-        matches = similarFound,
-        balanceOf = balanceOf,
-        onOpen = { similarFound = emptyList(); onOpenExisting(it) },
-        onSaveAnyway = { similarFound = emptyList(); doSave() },
-        onDismiss = { similarFound = emptyList() }
-    )
+    if (similarFound.isNotEmpty()) {
+        SimilarAccountDialog(
+            matches = similarFound,
+            balanceOf = balanceOf,
+            onOpen = { similarFound = emptyList(); onOpenExisting(it) },
+            onSaveAnyway = { similarFound = emptyList(); doSave() },
+            onDismiss = { similarFound = emptyList() }
+        )
+    }
 }
 
-/** Warns that an account with the same name or phone already exists, and lets the person open it or save anyway. */
+@Composable
+private fun PartySegment(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = HishabThemeTokens.colors
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .height(44.dp)
+            .clip(shape)
+            .background(if (selected) c.surface else Color.Transparent)
+            .border(0.6.dp, if (selected) c.hairline else Color.Transparent, shape)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = if (selected) c.brand else c.textMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) c.textPrimary else c.textSecondary)
+    }
+}
+
 @Composable
 private fun SimilarAccountDialog(
     matches: List<Shop>,
@@ -259,26 +329,37 @@ private fun SimilarAccountDialog(
     onSaveAnyway: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val c = HishabThemeTokens.colors
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(tr("This account may already exist", "এই হিসাব আগে থেকেই থাকতে পারে")) },
+        containerColor = c.surfaceElevated,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(tr("This account may already exist", "এই হিসাব আগে থেকেই থাকতে পারে"), color = c.textPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 matches.take(3).forEach { s ->
-                    Column(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(vertical = 4.dp)) {
-                        Text(s.name, fontWeight = FontWeight.SemiBold)
-                        val extra = listOf(s.phone, s.address).filter { it.isNotBlank() }.joinToString(" • ")
-                        if (extra.isNotBlank()) Text(extra, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(tr("Current Due: ", "বর্তমান বাকি: ") + money(balanceOf(s.id)), style = MaterialTheme.typography.bodySmall)
+                    Surface(
+                        onClick = { onOpen(s) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = c.surfaceSubtle,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(s.name, fontWeight = FontWeight.SemiBold, color = c.textPrimary)
+                            val extra = listOf(s.phone, s.address).filter { it.isNotBlank() }.joinToString(" • ")
+                            if (extra.isNotBlank()) Text(extra, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                            Text(tr("Current Due: ", "বর্তমান বাকি: ") + money(balanceOf(s.id)), style = MaterialTheme.typography.bodySmall, color = c.brand)
+                        }
                     }
                 }
                 Text(
-                    tr("Tap one to open it, or save this as a separate account.", "আগেরটা খুলতে ট্যাপ করুন, অথবা এটাকে আলাদা হিসাব হিসেবে সেভ করুন।"),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    tr("Tap one to open it, or save this as a separate account.", "আগেরটি খুলতে ট্যাপ করুন, অথবা আলাদা হিসাব হিসেবে সংরক্ষণ করুন।"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textSecondary
                 )
             }
         },
-        confirmButton = { TextButton(onSaveAnyway) { Text(tr("Save anyway", "তবুও সেভ করুন")) } },
-        dismissButton = { TextButton(onDismiss) { Text(tr("Go back", "ফিরে যান")) } }
+        confirmButton = { TextButton(onSaveAnyway) { Text(tr("Save anyway", "তবুও সংরক্ষণ"), color = c.brand, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Go back", "ফিরে যান"), color = c.textSecondary) } }
     )
 }

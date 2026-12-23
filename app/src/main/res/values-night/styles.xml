@@ -3,9 +3,9 @@
     <style name="Theme.HishabLedger" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#101713</item>
-        <item name="android:navigationBarColor">#101713</item>
-        <item name="android:windowBackground">#101713</item>
+        <item name="android:statusBarColor">#111513</item>
+        <item name="android:navigationBarColor">#111513</item>
+        <item name="android:windowBackground">#111513</item>
         <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

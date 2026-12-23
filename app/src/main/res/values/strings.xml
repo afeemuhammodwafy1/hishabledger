@@ -4,4 +4,63 @@
     <string name="shortcut_add_due_long">Add Due</string>
     <string name="shortcut_add_payment_short">Add Payment</string>
     <string name="shortcut_add_payment_long">Add Payment</string>
+
+    <!-- About section -->
+    <string name="about_title">About</string>
+    <string name="about_app_name">Hishab Ledger</string>
+    <string name="about_subtitle">Personal Due &amp; Payment Tracker</string>
+    <string name="about_description">Hishab Ledger helps individuals keep a clear offline record of money owed to shops and people, partial and full payments, and remaining balances — all in one organized place.</string>
+    <string name="about_privacy_title">Data &amp; Privacy</string>
+    <string name="about_privacy_body">Your ledger is stored locally in app-private storage on this device and works completely offline without an account or cloud server. Local ledger files are not encrypted by the app, and Android auto-backup is disabled. You can enable App Lock (PIN/biometric) for on-device privacy, and JSON/CSV/PDF files are only created or shared when you choose to export them.</string>
+    <string name="about_from_label">From</string>
+    <string name="about_company_name">Wafyro Software</string>
+    <string name="about_copyright">© 2026 Wafyro Software. All rights reserved.</string>
+    <string name="about_feedback">Send Feedback</string>
+
+    <!-- FAQ section -->
+    <string name="faq_title">FAQ</string>
+    <string name="faq_row_subtitle">Common questions about using Hishab Ledger</string>
+    <string name="faq_header_note">Tap any question to view the answer.</string>
+
+    <string name="faq_q1">What is Hishab Ledger?</string>
+    <string name="faq_a1">Hishab Ledger is an offline-first personal due and payment tracker. It helps you record dues owed to shops or individuals, track payments, view balances, and export statements without needing an account or internet connection.</string>
+
+    <string name="faq_q2">How do I add a shop?</string>
+    <string name="faq_a2">Tap the center + button on the bottom navigation bar. Choose Shop (or Person), enter the name, optionally add a phone number, address, or previous due, then tap Save Account.</string>
+
+    <string name="faq_q3">How do I record a purchase or due?</string>
+    <string name="faq_a3">Open the shop or person account and tap Add Due (or use Add Due from the Home screen quick actions). Enter the amount, pick the transaction date, add an optional note, and tap Save Due.</string>
+
+    <string name="faq_q4">How do I record a payment?</string>
+    <string name="faq_a4">Open the account and tap Add Payment (or use Payment from the Home screen quick actions). Enter the amount paid, select the date, add an optional note, and tap Save Payment.</string>
+
+    <string name="faq_q5">Can I record partial payments?</string>
+    <string name="faq_a5">Yes. You can record any positive whole-number amount as a payment. Each partial payment is subtracted from the account’s remaining balance automatically.</string>
+
+    <string name="faq_q6">How is the remaining balance calculated?</string>
+    <string name="faq_a6">Remaining Balance = Total Dues (including any Previous Due / opening balance) minus Total Payments. If total payments exceed total dues, the extra amount is shown as an Advance / Credit balance.</string>
+
+    <string name="faq_q7">Can I edit a saved transaction?</string>
+    <string name="faq_a7">No. Saved transactions cannot be edited once recorded, to help keep your ledger history consistent. If you made a mistake, delete the entry and add a new corrected entry. You can still edit account details (name, phone, address, and type).</string>
+
+    <string name="faq_q8">How do I delete a transaction?</string>
+    <string name="faq_a8">Open the account, tap the delete (trash) icon on the transaction card, and confirm Delete. The entry is moved to Recently Deleted for 30 days, and an Undo option appears briefly at the bottom of the screen.</string>
+
+    <string name="faq_q9">Can I recover deleted transactions?</string>
+    <string name="faq_a9">Yes. Deleted transactions and accounts remain recoverable for 30 days. Tap Undo right after deleting, or go to Settings &gt; Recently Deleted and tap Restore. After 30 days (or if permanently deleted), they cannot be recovered unless you have a backup.</string>
+
+    <string name="faq_q10">How do I export my records?</string>
+    <string name="faq_a10">For a single account, open it and tap Share (plain-text summary of the latest 15 entries), PDF (full statement with running balance), or CSV. To export all transactions from every account as CSV, go to Settings &gt; Backup &amp; Data &gt; Export All as CSV.</string>
+
+    <string name="faq_q11">How do I back up and restore my data?</string>
+    <string name="faq_a11">Go to Settings &gt; Backup &amp; Data. You can save a verified JSON file locally (Export Backup), share it to the Google Drive app, or enable optional Automatic Local Backup to a folder you select (keeping the newest 5 copies). To restore, tap Import / Restore Backup, choose a JSON file, and select Merge or Replace.</string>
+
+    <string name="faq_q12">Where is my data stored?</string>
+    <string name="faq_a12">All accounts, transactions, and settings are stored locally in app-private storage on this device. Hishab Ledger does not use a cloud server or require sign-in. Local files are not encrypted by the app itself; App Lock protects access inside the app, and backups are stored only where you choose to save them.</string>
+
+    <string name="faq_q13">Can I use the app offline?</string>
+    <string name="faq_a13">Yes. Hishab Ledger is designed to work completely offline. Recording entries, viewing balances and reports, exporting files, local backups, App Lock, and local reminders do not require an internet connection.</string>
+
+    <string name="faq_q14">How do I change the language or theme?</string>
+    <string name="faq_a14">Go to Settings &gt; Language to switch between English and বাংলা. Go to Settings &gt; Appearance to choose Light (default for new installs), Dark, or System default.</string>
 </resources>

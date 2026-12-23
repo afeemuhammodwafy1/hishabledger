@@ -1,136 +1,171 @@
 <p align="center">
   <img src="Hishab-Ledger-Banner.webp"
-       alt="Hishab Ledger — Simple, Private, Offline"
+       alt="Hishab Ledger — Personal Due & Payment Tracker"
        width="100%">
 </p>
 
-# Hishab Ledger
+<h1 align="center">Hishab Ledger</h1>
 
-**An offline-first Android app for tracking personal dues, receivables, and payments.**
-
-Hishab Ledger helps you keep track of money owed to or received from people and shops. Create accounts, record due/payment transactions, review balances, and share account statements—all with ledger data stored locally on the device.
-
-<p align="left">
-  <a href="https://apkpure.com/p/com.wafyro.hishabledger">App listing / download</a> ·
-  <a href="https://github.com/afeemuhammodwafy1/hishabledger">Source repository</a>
+<p align="center">
+  <strong>Personal Due & Payment Tracker</strong><br>
+  Track what you owe. Record what you pay. Keep your ledger clear.
 </p>
 
-## Overview
+<p align="center">
+  <a href="https://apkpure.com/p/com.wafyro.hishabledger">Download on APKPure</a> ·
+  <a href="https://github.com/afeemuhammodwafy1/hishabledger">Source code</a>
+</p>
 
-- **App name:** Hishab Ledger
-- **Current source version:** 1.1.1 (`versionCode` 3)
-- **Platform:** Android
-- **Application ID:** `com.wafyro.hishabledger`
-- **Minimum Android version:** Android 8.0 (API 26)
-- **Language:** Kotlin
-- **UI toolkit:** Jetpack Compose with Material 3
+Hishab Ledger is an offline-first Android app for an individual who wants to keep track of money owed to shops or people. Create personal ledger accounts, record dues and payments, follow outstanding balances, review reports, and export or back up your records.
+
+Ledger data is stored locally on the device. Hishab Ledger is a personal due and payment tracker—not a point-of-sale system, inventory manager, or shopkeeper accounting platform.
+
+## App information
+
+| Item | Details |
+|---|---|
+| App name | Hishab Ledger |
+| Category | Personal Due & Payment Tracker |
+| Version | **2.0.0** |
+| Version code | **4** |
+| Application ID | `com.wafyro.hishabledger` |
+| Platform | Android |
+| Minimum Android version | Android 8.0 (API 26) |
+| Programming language | Kotlin |
+| UI toolkit | Jetpack Compose with Material 3 |
+| Developer | Wafyro Software |
 
 ## Features
 
-### Ledger management
+### Personal ledger management
 
-- Create accounts for shops or individuals.
-- Save optional phone numbers, addresses, and opening balances.
-- Record due and payment transactions with an amount, note, transaction date, and entry timestamp.
-- Review account balances, total dues, total payments, and transaction history.
-- Receive a warning when an account has a matching name or phone number.
-- Restore recently deleted accounts and transactions during the 30-day retention period, or permanently delete them.
+- Create separate ledger accounts for shops and individuals.
+- Add optional phone numbers, addresses, and opening balances when creating an account.
+- Record due and payment transactions against an account.
+- Support partial payments and track the remaining balance.
+- View account balances, total payable, due added, total paid, and transaction history.
+- Search, filter, and sort accounts and ledger entries.
+- Review recently deleted records and restore them during the retention period, or permanently delete them.
 
-### Statements and data portability
+### Reports and summaries
 
-- Export active transactions to CSV for use in spreadsheet software.
-- Share a text statement containing account totals and up to 15 recent entries.
-- Generate and share a PDF statement containing the account's full history.
-- Export a JSON backup and restore it later.
-- Choose to merge imported records with existing records or replace the current ledger.
-- Start a backup upload through the installed Google Drive app, when available.
+- Review ledger activity over 7-day, 30-day, 90-day, and all-time periods.
+- Compare dues added with payments recorded.
+- View net period change and payment ratio.
+- Review account-level and overall ledger summaries, including accounts with the highest outstanding balances.
 
-> Google Drive integration opens the Drive upload flow; it is not automatic cloud backup or synchronization.
+### Statements and export
+
+- Export transaction data as CSV for use in spreadsheet applications.
+- Share a text statement with account totals and recent transaction details.
+- Generate and share PDF account statements.
+- Export the ledger as a JSON backup and restore it later.
+- Choose between merging imported data with the existing ledger or replacing the current ledger.
+- Share backup files through Android's available sharing options. Where supported, a Google Drive app can be selected as the destination.
+
+> Selecting Google Drive from the Android sharing flow is a user-initiated file upload. It does not provide automatic cloud backup or device-to-device synchronization.
 
 ### Privacy and personalization
 
-- Core ledger functionality works offline and does not require account sign-up.
-- Choose English or Bangla in Settings.
+- Core ledger operations work offline and do not require account sign-up.
+- Ledger records are kept in the app's private local storage.
+- Choose English or Bangla.
 - Choose Light, Dark, or System appearance.
-- Enable an optional app lock with a PIN, biometric/device-credential authentication where supported, and a configurable lock timeout.
-- The app temporarily locks PIN entry after repeated incorrect attempts.
-- Use home-screen app shortcuts to start adding a due or payment.
+- Protect app access with an optional PIN and supported biometric or device-credential authentication.
+- Configure the app-lock timeout and use its lockout behavior after repeated incorrect PIN attempts.
+
+### Reminders and backup support
+
+- Receive scheduled reminders and ledger summaries through Android notifications, subject to notification permission and device settings.
+- Configure reminder preferences, including available quiet-hour and snooze options.
+- Use optional local backup scheduling when a destination has been selected through Android's document access flow.
+
+Notification delivery and scheduled background work can be affected by Android permissions, battery restrictions, and device-specific background execution policies.
 
 ## Screenshots
 
-Screenshots are not included in this repository yet. Add current screenshots here to make the app easier to evaluate, for example:
+Add current, unmodified app screenshots to `docs/screenshots/` and update the paths below when those files are committed:
 
 ```markdown
-![Home screen](docs/screenshots/home.png)
-![Account details](docs/screenshots/account-details.png)
-![Settings](docs/screenshots/settings.png)
+![Home dashboard](docs/screenshots/home.png)
+![Account ledger](docs/screenshots/account-details.png)
+![Create account](docs/screenshots/new-account.png)
+![Reports](docs/screenshots/reports.png)
 ```
 
-Only add image paths after committing the corresponding screenshot files.
+Do not leave a screenshot reference in this section unless the corresponding image is present in the repository.
 
-## Tech stack
+## Technology stack
 
 | Area | Implementation |
 |---|---|
 | Language | Kotlin 2.0.21 |
 | UI | Jetpack Compose, Material 3 |
-| Android build | Android Gradle Plugin 8.7.3, Gradle 8.9 wrapper |
+| Android Gradle Plugin | 8.7.3 |
+| Gradle wrapper | 8.9 |
 | Java compatibility | Java 17 |
 | Android SDK | Compile SDK 35; target SDK 35; minimum SDK 26 |
-| AndroidX | Core KTX, Activity Compose, Lifecycle ViewModel / Process, SplashScreen, Biometric |
-| Local ledger storage | JSON file in app-private internal storage |
+| Local ledger storage | JSON in app-private internal storage |
 | Local preferences | Android SharedPreferences |
+| Background work | WorkManager |
 | Release optimization | R8/ProGuard minification and resource shrinking |
 
-## Architecture and code map
+## Architecture
 
-The code is organized by responsibility within `app/src/main/java/com/wafyro/hishabledger/`.
+The application follows a local-first Android architecture. UI components collect user actions, the ViewModel coordinates ledger state and calculations, and the local storage layer persists ledger records.
 
-| File | Responsibility |
+The main source package is:
+
+```text
+app/src/main/java/com/wafyro/hishabledger/
+```
+
+Key responsibilities include:
+
+| Component | Responsibility |
 |---|---|
 | `MainActivity.kt` | Android activity entry point and startup setup |
-| `AppRoot.kt` | App root, screen routing, and app-lock integration |
+| `AppRoot.kt` | Root composable, screen routing, and app-lock integration |
 | `Models.kt` | Account and transaction data models |
-| `HishabViewModel.kt` | Ledger operations, balance calculations, and state updates |
-| `LocalStore.kt` | Local JSON persistence, backup encoding/validation, and legacy data migration |
-| `SecurityStore.kt` | PIN verification, lock preferences, and app lifecycle lock gate |
+| `HishabViewModel.kt` | Ledger operations, balance calculations, and UI state |
+| `LocalStore.kt` | Local JSON persistence, backup/restore, and data migration |
+| `SecurityStore.kt` | PIN and app-lock preferences |
 | `LockScreen.kt` | PIN and biometric/device-credential unlock UI |
-| `HomeScreen.kt`, `ShopScreen.kt` | Account overview and account transaction history |
-| `AddShopDialog.kt`, `AddTxDialog.kt` | Account and transaction creation/editing flows |
-| `SettingsScreen.kt` | Preferences, backup/restore, and exports |
+| `HomeScreen.kt`, `ShopScreen.kt` | Dashboard, account overview, and account transaction history |
+| `SettingsScreen.kt` | App preferences, backup/restore, and export actions |
 | `RecentlyDeletedScreen.kt` | Restore or permanently delete removed records |
-| `StatementShare.kt`, `PdfExport.kt` | Text and PDF statement generation/sharing |
-| `Localization.kt`, `Formatters.kt`, `Theme.kt` | Language, formatting, and theme helpers |
-| `OnboardingScreen.kt` | First-run guidance |
-| `ShortcutRouter.kt`, `ExternalActions.kt` | App shortcuts and external sharing/actions |
+| `StatementShare.kt`, `PdfExport.kt` | Text and PDF statement generation and sharing |
+| `Localization.kt`, `Formatters.kt`, `Theme.kt` | Language, number formatting, and theme support |
 
-### Data flow at a glance
+### Data flow
 
-1. UI screens collect and send user actions to `HishabViewModel`.
-2. The ViewModel updates account and transaction state and derives ledger totals.
-3. `LocalStore` serializes ledger records as JSON and saves them to app-private storage.
-4. Backup, restore, CSV export, and statement sharing are initiated by the user from the relevant UI.
+1. A user interacts with a screen or dialog.
+2. The UI forwards the action to `HishabViewModel`.
+3. The ViewModel updates ledger state and calculates the relevant balances and summaries.
+4. The local storage layer serializes ledger data as JSON and writes it to app-private storage.
+5. Export, backup, restore, and sharing operations run when initiated by the user or according to configured local backup/reminder preferences.
 
 ## Getting started
 
 ### Requirements
 
-- Android Studio with Android SDK Platform 35 installed
+- Android Studio
+- Android SDK Platform 35
 - JDK 17
-- An Android device or emulator running Android 8.0 (API 26) or newer
+- An Android device running Android 8.0 (API 26) or newer, or a compatible emulator
 
-### Clone and open
+### Clone the repository
 
 ```bash
 git clone https://github.com/afeemuhammodwafy1/hishabledger.git
 cd hishabledger
 ```
 
-Open the project root in Android Studio, allow Gradle to sync, then run the `app` configuration on a device or emulator.
+Open the project root in Android Studio and allow Gradle sync to complete.
 
 ### Build a debug APK
 
-On macOS/Linux:
+On Linux or macOS:
 
 ```bash
 ./gradlew assembleDebug
@@ -142,54 +177,59 @@ On Windows:
 gradlew.bat assembleDebug
 ```
 
-The debug APK is normally generated under `app/build/outputs/apk/debug/`.
+The debug APK is normally generated at:
 
-## Build a release
+```text
+app/build/outputs/apk/debug/app-debug.apk
+```
 
-Release signing credentials must remain private and should not be committed to the repository.
+## Build a signed release
 
-1. Create or choose your Android release keystore and keep a secure backup.
-2. Copy `keystore.properties.example` to `keystore.properties`.
-3. Set `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in `keystore.properties`.
-4. Build the release APK or Android App Bundle:
+Keep release signing credentials private. Never commit your keystore or passwords to the repository.
+
+1. Create a release keystore and keep a secure backup.
+2. Copy `keystore.properties.example` to `keystore.properties` if that example file is present in the checkout.
+3. Configure the keystore path, store password, key alias, and key password using the property names expected by the project's Gradle configuration.
+4. Build the release APK:
 
 ```bash
 ./gradlew assembleRelease
+```
+
+To build an Android App Bundle:
+
+```bash
 ./gradlew bundleRelease
 ```
 
-The release build enables code minification and resource shrinking. Test the signed release build before distributing it. Losing the signing key may prevent you from updating an existing app listing.
+The release configuration uses code minification and resource shrinking. Install and test the signed release build before distributing it. Losing the signing key can prevent updates to an existing app listing.
 
-## Data storage, privacy, and security notes
+## Data storage, privacy, and security
 
-- Ledger records are stored in the app's private internal storage as JSON. Settings and app-lock preferences are stored locally with `SharedPreferences`.
-- The manifest does not declare the Android `INTERNET` permission; normal ledger operations are designed to work offline.
-- Exported backups contain account details and transaction records. Treat backup files as sensitive personal/financial data and store them securely.
-- Backup export and sharing are user-initiated. Google Drive upload is not an automatic sync service.
-- Uninstalling the app or losing the device can result in loss of locally stored ledger data. Export backups regularly and verify that they can be restored.
-- The optional app-lock PIN is stored as a salted SHA-256 hash, not as plaintext. App lock is an access-control measure; it does **not** encrypt the ledger file or exported backups.
-- If the device has no screen lock, using the “Forgot PIN?” reset path may erase local ledger data. Keep a separate backup before relying on app-lock recovery.
+- Ledger records are stored as JSON in the app's private internal storage. App preferences are stored locally using Android SharedPreferences.
+- The app's normal ledger functionality is designed to work offline. The Android manifest has historically been configured without the `INTERNET` permission; verify the current manifest before making a release-specific permission claim.
+- Hishab Ledger does not provide an account-based cloud synchronization service.
+- Backup files contain account details and financial transaction records. Treat exported JSON, CSV, PDF, and statement files as sensitive data.
+- Backup export and sharing are user-controlled. A file shared to a cloud-storage provider is then subject to that provider's own handling and privacy practices.
+- Uninstalling the app, losing the device, or clearing app data can remove locally stored ledger records. Export backups regularly and verify that they can be restored.
+- The app-lock feature is an access-control layer. Do not assume that it encrypts the local ledger JSON file or exported backup files.
+- Keep a separate backup before using any PIN recovery flow that may reset local app data.
 
-## Version 1.1.1 notes
+## Version 2.0.0 (4)
 
-The source includes these changes and behaviors for version 1.1.1:
+This README describes the 2.0.0 release line. The version values are intentionally documented as:
 
-- Transaction entries show the transaction date separately from the entry timestamp.
-- App-lock grace period options include immediate, 30 seconds, 1 minute, and 5 minutes.
-- “Forgot PIN?” can use the device's screen-lock credential to reset the app PIN while retaining ledger data; the no-device-lock recovery path can erase local ledger data.
-- Balance totals are precomputed when ledger data changes, and normal saves run in the background.
-- Duplicate account warnings cover matching names or phone numbers.
-- Text statements include up to 15 recent entries; PDF statements include the full account history.
-- Release signing configuration and minification/resource shrinking are configured in Gradle.
+- `versionName`: `2.0.0`
+- `versionCode`: `4`
+
+Confirm the Gradle configuration and release artifact metadata before publishing a build. Do not infer that a build has passed device testing solely from a successful Gradle build.
 
 ## License
 
-Hishab Ledger is licensed under the [MIT License](LICENSE).
+Hishab Ledger is distributed under the [MIT License](LICENSE). See the `LICENSE` file for the complete terms.
 
-You are free to use, copy, modify, distribute, and include this software in commercial projects, subject to the terms of the license.
+## Developer
 
-## Maintainer
+**Wafyro Software**
 
-Created by **Wafyro Software**.
-
-Founder & Software Developer **Afee Muhammod Wafy**
+Founder, CEO & Software Developer: **Afee Muhammod Wafy**

@@ -1,28 +1,24 @@
 package com.wafyro.hishabledger
 
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,118 +41,167 @@ private data class GuidePage(
 
 private val guidePages = listOf(
     GuidePage(
-        Icons.Outlined.AccountBalanceWallet,
+        HishabIcons.LedgerBook,
         "Welcome to Hishab Ledger", "Hishab Ledger-এ স্বাগতম",
-        "Keep track of dues and payments with shops and people. No internet and no sign-up needed — your data stays on your phone.",
-        "দোকান বা মানুষের সাথে বাকি আর পরিশোধের হিসাব রাখুন। ইন্টারনেট লাগে না, অ্যাকাউন্টও খুলতে হয় না। সব তথ্য শুধু আপনার ফোনে থাকে।"
+        "Keep track of dues and payments with shops and people. Offline-first, private, and stored exclusively on your phone.",
+        "দোকান বা মানুষের সাথে বাকি ও পেমেন্টের হিসাব রাখুন। ইন্টারনেট বা অ্যাকাউন্ট লাগে না — সব তথ্য শুধু আপনার ফোনে থাকে।"
     ),
     GuidePage(
-        Icons.Outlined.PersonAdd,
-        "Start with an account", "প্রথমে একটি হিসাব খুলুন",
-        "Tap the + button at the bottom of the home screen. Choose Shop or Person, type the name, and add any previous due if there is one.",
-        "হোম স্ক্রিনের নিচের মাঝখানের + বাটন চাপুন। দোকান নাকি ব্যক্তি বেছে নাম লিখুন। আগের কোনো বাকি থাকলে সেটাও লিখে দিতে পারেন।"
+        HishabIcons.Accounts,
+        "Organize your accounts", "হিসাব গুছিয়ে রাখুন",
+        "Tap the center + button to create a Shop or Person account. Include any previous due and contact number if needed.",
+        "নিচের মাঝখানের + বাটন চাপুন। দোকান বা ব্যক্তি বেছে নাম লিখুন, আর আগের কোনো বাকি থাকলে যোগ করুন।"
     ),
     GuidePage(
-        Icons.Outlined.ReceiptLong,
-        "Record dues and payments", "বাকি ও পেমেন্ট লিখুন",
-        "Open an account. \"Add Due\" increases the balance, \"Add Payment\" reduces it. Made a mistake? Delete the entry — you can restore it from Recently Deleted for 30 days.",
-        "হিসাবটি খুলুন। \"বাকি যোগ করুন\" চাপলে বাকি বাড়ে, \"পেমেন্ট যোগ করুন\" চাপলে কমে। ভুল হলে এন্ট্রি মুছুন, ৩০ দিন পর্যন্ত \"সম্প্রতি মুছে ফেলা\" থেকে ফিরিয়ে আনা যাবে।"
+        HishabIcons.Receipt,
+        "Clarity on every entry", "প্রতিটি লেনদেন স্পষ্ট রাখুন",
+        "Record dues and payments in seconds, recover deleted entries for 30 days, and explore real reports and PDF statements offline.",
+        "সেকেন্ডেই বাকি ও পেমেন্ট লিখুন, ভুল এন্ট্রি মুছে ৩০ দিনের মধ্যে ফিরিয়ে আনুন, এবং অফলাইনেই রিপোর্ট ও PDF স্টেটমেন্ট দেখুন।"
     ),
     GuidePage(
-        Icons.Outlined.CloudSync,
-        "Back up your ledger", "ব্যাকআপ নিয়ে রাখুন",
-        "If the phone is lost or the app is uninstalled, the data cannot be recovered. Save a backup file regularly from Settings > Backup & Data.",
-        "ফোন হারালে বা অ্যাপ মুছে ফেললে তথ্য ফিরে পাওয়া যায় না। তাই নিয়মিত সেটিংস > Backup & Data থেকে ব্যাকআপ ফাইল সংরক্ষণ করুন।"
+        HishabIcons.Backup,
+        "Protected with smart backups", "নিরাপদ ব্যাকআপ ও রিমাইন্ডার",
+        "Enable optional local backup reminders or pick a phone folder for automatic JSON copies so you never lose your records.",
+        "তথ্য হারাতে না চাইলে স্মার্ট ব্যাকআপ রিমাইন্ডার বা অটো লোকাল ব্যাকআপ চালু করুন।"
     )
 )
 
 @Composable
 fun OnboardingScreen(onFinish: () -> Unit) {
+    val c = HishabThemeTokens.colors
     val context = LocalContext.current
     val bn = AppLanguage.isBangla
     val pagerState = rememberPagerState(pageCount = { guidePages.size })
     val scope = rememberCoroutineScope()
+    val haptic = rememberHaptic()
     val isLast = pagerState.currentPage == guidePages.lastIndex
 
-    // Back steps to the previous page first; on the first page it closes the guide.
     BackHandler {
         if (pagerState.currentPage > 0) scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
         else onFinish()
     }
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).systemBarsPadding()) {
-        // Keep the top area clean: no duplicate app icon on onboarding.
-        Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (!isLast) TextButton(onClick = onFinish) { Text(if (bn) "এড়িয়ে যান" else "Skip") }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .systemBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HishabBrandMark(size = 28.dp)
+                Text("Hishab Ledger", style = MaterialTheme.typography.labelLarge, color = c.textSecondary)
+            }
+            if (!isLast) {
+                TextButton(onClick = onFinish) {
+                    Text(if (bn) "এড়িয়ে যান" else "Skip", color = c.textSecondary)
+                }
+            }
         }
 
         HorizontalPager(state = pagerState, modifier = Modifier.weight(1f).fillMaxWidth()) { index ->
             val page = guidePages[index]
-            AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(tween(380)) + slideInVertically(initialOffsetY = { it / 14 }, animationSpec = tween(380))
-            ) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 28.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(112.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(page.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(56.dp))
+                Box(
+                    modifier = Modifier
+                        .size(116.dp)
+                        .clip(RoundedCornerShape(36.dp))
+                        .background(if (index == 0) Color.Transparent else c.brandSoft)
+                        .then(
+                            if (index == 0) Modifier
+                            else Modifier.border(1.dp, if (c.isDark) c.glossHighlight else Color.White, RoundedCornerShape(36.dp))
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (index == 0) {
+                        HishabBrandMark(size = 104.dp)
+                    } else {
+                        Icon(page.icon, contentDescription = null, tint = c.brand, modifier = Modifier.size(50.dp))
                     }
                 }
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(32.dp))
                 Text(
-                    if (bn) page.titleBn else page.titleEn,
+                    text = if (bn) page.titleBn else page.titleEn,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = c.textPrimary,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    if (bn) page.bodyBn else page.bodyEn,
+                    text = if (bn) page.bodyBn else page.bodyEn,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = c.textSecondary,
                     textAlign = TextAlign.Center
                 )
-                // Language choice only on the first page, because the app starts in English.
                 if (index == 0) {
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(30.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(selected = !bn, onClick = { AppLanguage.set(context, false) }, label = { Text("English") })
-                        FilterChip(selected = bn, onClick = { AppLanguage.set(context, true) }, label = { Text("বাংলা") })
+                        LanguagePill("English", !bn) { haptic(); AppLanguage.set(context, false) }
+                        LanguagePill("বাংলা", bn) { haptic(); AppLanguage.set(context, true) }
                     }
                 }
             }
-            }
         }
 
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center) {
+        // Animated page indicators
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             repeat(guidePages.size) { i ->
                 val active = i == pagerState.currentPage
+                val width by animateDpAsState(if (active) 26.dp else 8.dp, HishabMotion.springSnappy(), label = "dot_w")
                 Box(
-                    Modifier.padding(horizontal = 4.dp)
-                        .size(width = if (active) 22.dp else 8.dp, height = 8.dp)
-                        .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(width = width, height = 8.dp)
+                        .clip(CircleShape)
+                        .background(if (active) c.brand else c.hairline)
                 )
             }
         }
 
-        Button(
-            onClick = {
-                if (isLast) onFinish()
-                else scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-            },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 20.dp).height(54.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
-        ) {
-            Text(
-                if (isLast) { if (bn) "শুরু করুন" else "Get started" } else { if (bn) "পরের ধাপ" else "Next" },
-                fontWeight = FontWeight.Bold
+        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            HishabPrimaryButton(
+                text = if (isLast) (if (bn) "শুরু করুন" else "Get Started") else (if (bn) "পরবর্তী" else "Continue"),
+                onClick = {
+                    haptic()
+                    if (isLast) onFinish()
+                    else scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                },
+                modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+@Composable
+private fun LanguagePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = HishabThemeTokens.colors
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) (if (c.isDark) c.brandStrong else c.brand) else c.surface)
+            .border(0.75.dp, if (selected) Color.Transparent else c.hairline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 10.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) c.onBrandSolid else c.textPrimary
+        )
     }
 }

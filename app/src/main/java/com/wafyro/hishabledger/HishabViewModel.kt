@@ -1,13 +1,10 @@
 package com.wafyro.hishabledger
 
 import android.content.Context
-import androidx.compose.foundation.background
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
 import java.text.SimpleDateFormat
 import java.util.*
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,20 +20,36 @@ data class ShopStats(
 )
 
 class HishabViewModel(context: Context) : ViewModel() {
-    private val store = LocalStore(context)
+    private val appContext = context.applicationContext
+    private val store = LocalStore(appContext)
 
     var shops by mutableStateOf<List<Shop>>(emptyList())
         private set
     var txs by mutableStateOf<List<Tx>>(emptyList())
         private set
 
-    /** Set when a background save failed (for example, the phone is out of storage). The UI shows a message and clears it. */
+    /** Non-null when the stored ledger could not be safely loaded (corrupted, unsupported version, or I/O error). */
+    var storageIssue by mutableStateOf<StorageReadResult?>(null)
+        private set
+
+    /** Non-null when a financial calculation overflows safe integer range. */
+    var calculationError by mutableStateOf<String?>(null)
+        private set
+
+    /** Set when a background save failed; keeps pendingSave intact so the user can retry. */
     var saveFailed by mutableStateOf(false)
+    var saveErrorMessage by mutableStateOf<String?>(null)
+        private set
 
     private var stats by mutableStateOf<Map<String, ShopStats>>(emptyMap())
     private var payableCache by mutableLongStateOf(0L)
+    private var creditCache by mutableLongStateOf(0L)
+    private var totalDueAllCache by mutableLongStateOf(0L)
+    private var totalPaidAllCache by mutableLongStateOf(0L)
+    var backupUpdatedTick by mutableIntStateOf(0)
+        private set
 
-    // Saving happens off the main thread. Only the newest snapshot is written, so a burst of edits costs one write.
+    // Saving happens off the main thread. Only the newest snapshot is written, serialized by saveLock.
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val saveLock = Any()
     @Volatile private var pendingSave: Pair<List<Shop>, List<Tx>>? = null
@@ -44,54 +57,170 @@ class HishabViewModel(context: Context) : ViewModel() {
     init { reload() }
 
     fun reload() {
-        val (s, t) = store.read()
-        val cutoff = System.currentTimeMillis() - SOFT_DELETE_RETENTION_MS
-        val keptShops = s.filter { it.deletedAt == 0L || it.deletedAt > cutoff }
-        val keptTxs = t.filter { it.deletedAt == 0L || it.deletedAt > cutoff }
-        if (keptShops.size != s.size || keptTxs.size != t.size) runCatching { store.save(keptShops, keptTxs) }
-        shops = keptShops; txs = keptTxs
-        recompute()
-    }
-
-    /** One pass over the entries; every balance and total the screens need comes from here. */
-    private fun recompute() {
-        val map = HashMap<String, ShopStats>()
-        for (t in txs) {
-            if (t.deletedAt != 0L) continue
-            val cur = map[t.shopId] ?: ShopStats()
-            val isPayment = t.type == TxType.PAYMENT
-            map[t.shopId] = ShopStats(
-                balance = cur.balance + if (isPayment) -t.amount else t.amount,
-                dueAdded = cur.dueAdded + if (isPayment) 0L else t.amount,
-                paid = cur.paid + if (isPayment) t.amount else 0L,
-                lastActivity = maxOf(cur.lastActivity, t.timestamp)
-            )
-        }
-        stats = map
-        payableCache = shops.filter { it.deletedAt == 0L }.sumOf { (map[it.id]?.balance ?: 0L).coerceAtLeast(0L) }
-    }
-
-    /** Updates the screen immediately and writes the file in the background. */
-    private fun commit(newShops: List<Shop>, newTxs: List<Tx>) {
-        shops = newShops; txs = newTxs
-        recompute()
-        pendingSave = newShops to newTxs
-        ioScope.launch {
-            synchronized(saveLock) {
-                val snapshot = pendingSave ?: return@synchronized
-                pendingSave = null
-                try { store.save(snapshot.first, snapshot.second) } catch (_: Exception) { saveFailed = true }
+        when (val result = store.readState()) {
+            is StorageReadResult.Empty -> {
+                storageIssue = null
+                shops = emptyList()
+                txs = emptyList()
+                recompute()
+            }
+            is StorageReadResult.Success -> {
+                storageIssue = null
+                val cutoff = System.currentTimeMillis() - SOFT_DELETE_RETENTION_MS
+                val keptShops = result.shops.filter { it.deletedAt == 0L || it.deletedAt > cutoff }
+                val keptTxs = result.txs.filter { it.deletedAt == 0L || it.deletedAt > cutoff }
+                shops = keptShops
+                txs = keptTxs
+                recompute()
+                if (keptShops.size != result.shops.size || keptTxs.size != result.txs.size) {
+                    scheduleBackgroundSave(keptShops, keptTxs)
+                }
+            }
+            is StorageReadResult.Corrupted,
+            is StorageReadResult.UnsupportedVersion,
+            is StorageReadResult.IoError -> {
+                // NEVER replace an unreadable file with an empty ledger or overwrite it automatically.
+                storageIssue = result
+                shops = emptyList()
+                txs = emptyList()
+                stats = emptyMap()
+                payableCache = 0L
+                creditCache = 0L
+                totalDueAllCache = 0L
+                totalPaidAllCache = 0L
             }
         }
+    }
+
+    /** Attempts to recover from the local rolling last-known-good snapshot (.bak.json). */
+    fun recoverFromLastKnownGood(): Boolean {
+        val good = store.readLastKnownGood() ?: return false
+        return try {
+            synchronized(saveLock) {
+                pendingSave = null
+                store.save(good.shops, good.txs, allowRecoveryOverwrite = true)
+            }
+            shops = good.shops
+            txs = good.txs
+            storageIssue = null
+            saveFailed = false
+            saveErrorMessage = null
+            recompute()
+            true
+        } catch (e: Exception) {
+            saveFailed = true
+            saveErrorMessage = e.message
+            false
+        }
+    }
+
+    /** One pass over the entries using checked overflow-safe integer math. */
+    private fun recompute() {
+        try {
+            val map = HashMap<String, ShopStats>()
+            val activeShopIds = shops.asSequence().filter { it.deletedAt == 0L }.map { it.id }.toHashSet()
+            var dueAll = 0L
+            var paidAll = 0L
+            for (t in txs) {
+                if (t.deletedAt != 0L) continue
+                val cur = map[t.shopId] ?: ShopStats()
+                val isPayment = t.type == TxType.PAYMENT
+                val nextBal = SafeMoney.applyTx(cur.balance, t)
+                val nextDue = if (isPayment) cur.dueAdded else SafeMoney.add(cur.dueAdded, t.amount)
+                val nextPaid = if (isPayment) SafeMoney.add(cur.paid, t.amount) else cur.paid
+                map[t.shopId] = ShopStats(
+                    balance = nextBal,
+                    dueAdded = nextDue,
+                    paid = nextPaid,
+                    lastActivity = maxOf(cur.lastActivity, t.timestamp)
+                )
+                if (t.shopId in activeShopIds) {
+                    if (isPayment) paidAll = SafeMoney.add(paidAll, t.amount)
+                    else dueAll = SafeMoney.add(dueAll, t.amount)
+                }
+            }
+            var payable = 0L
+            var credit = 0L
+            for (s in shops) {
+                if (s.deletedAt != 0L) continue
+                val bal = map[s.id]?.balance ?: 0L
+                if (bal > 0L) payable = SafeMoney.add(payable, bal)
+                else if (bal < 0L) credit = SafeMoney.add(credit, SafeMoney.negate(bal))
+            }
+            stats = map
+            payableCache = payable
+            creditCache = credit
+            totalDueAllCache = dueAll
+            totalPaidAllCache = paidAll
+            calculationError = null
+        } catch (_: ArithmeticException) {
+            calculationError = "Balance calculation exceeded the safe integer limit."
+        }
+    }
+
+    private fun scheduleBackgroundSave(newShops: List<Shop>, newTxs: List<Tx>) {
+        pendingSave = newShops to newTxs
+        ioScope.launch { flushPendingSave() }
+    }
+
+    private fun flushPendingSave() {
+        synchronized(saveLock) {
+            val snapshot = pendingSave ?: return
+            try {
+                store.save(snapshot.first, snapshot.second)
+                // Only clear pendingSave when the snapshot we wrote is still the newest one.
+                if (pendingSave === snapshot) pendingSave = null
+                saveFailed = false
+                saveErrorMessage = null
+            } catch (e: Exception) {
+                // Keep pendingSave so retrySave() can persist the user's changes safely.
+                saveFailed = true
+                saveErrorMessage = e.message ?: "Could not save ledger data."
+            }
+        }
+    }
+
+    /** Retries writing any unsaved snapshot after a previous storage error. */
+    fun retrySave() {
+        if (storageIssue != null) return
+        ioScope.launch { flushPendingSave() }
+    }
+
+    /** Updates the screen immediately and writes the file in the background. Blocks mutations in recovery mode. */
+    private fun commit(newShops: List<Shop>, newTxs: List<Tx>, trackChange: Boolean = true) {
+        if (storageIssue != null || store.isWriteBlocked) {
+            saveFailed = true
+            saveErrorMessage = "Storage is in recovery mode. Restore a valid backup before making changes."
+            return
+        }
+        val overflowError = LocalStore.checkLedgerOverflow(newShops, newTxs)
+        if (overflowError != null) {
+            calculationError = overflowError
+            saveFailed = true
+            saveErrorMessage = overflowError
+            return
+        }
+        shops = newShops
+        txs = newTxs
+        recompute()
+        if (trackChange) NotificationPreferences.recordDataChange(appContext)
+        scheduleBackgroundSave(newShops, newTxs)
     }
 
     val activeShops: List<Shop> get() = shops.filter { it.deletedAt == 0L }
     val deletedShops: List<Shop> get() = shops.filter { it.deletedAt != 0L }
     fun activeTxs(shopId: String): List<Tx> = txs.filter { it.deletedAt == 0L && it.shopId == shopId }
+    fun allActiveTxs(): List<Tx> {
+        val activeIds = activeShops.asSequence().map { it.id }.toHashSet()
+        return txs.filter { it.deletedAt == 0L && it.shopId in activeIds }
+    }
     fun deletedTxs(): List<Tx> = txs.filter { it.deletedAt != 0L }
 
     fun balance(shopId: String): Long = stats[shopId]?.balance ?: 0L
     fun totalPayable(): Long = payableCache
+    fun totalCredit(): Long = creditCache
+    fun totalDueAddedAll(): Long = totalDueAllCache
+    fun totalPaidAll(): Long = totalPaidAllCache
     fun totalDueAdded(shopId: String): Long = stats[shopId]?.dueAdded ?: 0L
     fun totalPaid(shopId: String): Long = stats[shopId]?.paid ?: 0L
     fun lastActivity(shopId: String): Long = stats[shopId]?.lastActivity ?: 0L
@@ -109,19 +238,22 @@ class HishabViewModel(context: Context) : ViewModel() {
     }
 
     fun addShop(name: String, phone: String, address: String, opening: Long, type: PartyType) {
-        require(name.isNotBlank())
+        require(name.isNotBlank()) { "Account name cannot be empty." }
+        require(opening >= 0L) { "Opening balance cannot be negative." }
         val shop = Shop(UUID.randomUUID().toString(), name.trim(), phone.trim(), address.trim(), type = type)
         val openingTx = if (opening > 0) Tx(UUID.randomUUID().toString(), shop.id, opening, TxType.OPENING_BALANCE, "Previous Due") else null
         commit(shops + shop, if (openingTx == null) txs else txs + openingTx)
     }
 
     fun addTx(shopId: String, amount: Long, type: TxType, note: String, transactionDate: Long) {
-        require(amount > 0)
+        require(amount > 0L) { "Amount must be greater than zero." }
+        require(transactionDate >= 0L) { "Invalid transaction date." }
         val tx = Tx(UUID.randomUUID().toString(), shopId, amount, type, note.trim(), timestamp = System.currentTimeMillis(), transactionDate = transactionDate)
         commit(shops, txs + tx)
     }
 
     fun softDeleteTx(id: String): Tx? {
+        if (storageIssue != null || store.isWriteBlocked) return null
         val target = txs.firstOrNull { it.id == id && it.deletedAt == 0L } ?: return null
         val updated = target.copy(deletedAt = System.currentTimeMillis())
         commit(shops, txs.map { if (it.id == id) updated else it })
@@ -140,7 +272,7 @@ class HishabViewModel(context: Context) : ViewModel() {
 
     /** Edits the account details only. Previous Due lives in its own entry and is intentionally left alone. */
     fun updateShop(id: String, name: String, phone: String, address: String, type: PartyType) {
-        require(name.isNotBlank())
+        require(name.isNotBlank()) { "Account name cannot be empty." }
         commit(shops.map { if (it.id == id) it.copy(name = name.trim(), phone = phone.trim(), address = address.trim(), type = type) else it }, txs)
     }
 
@@ -166,28 +298,57 @@ class HishabViewModel(context: Context) : ViewModel() {
     /** Erases the whole ledger from this phone. Used only by the "forgot PIN, no screen lock" reset. */
     fun wipeAllData() {
         synchronized(saveLock) { pendingSave = null; store.deleteAll() }
+        NotificationPreferences.resetAfterWipe(appContext)
+        storageIssue = null
+        calculationError = null
+        saveFailed = false
+        saveErrorMessage = null
         shops = emptyList(); txs = emptyList()
         recompute()
     }
 
     fun backup(): String = store.encode(shops, txs)
-    fun markBackup() = store.markBackup()
+    fun markBackup() {
+        store.markBackup()
+        NotificationPreferences.markBackupCompleted(appContext)
+        NotificationCenter.cancelBackupReminder(appContext)
+        backupUpdatedTick++
+    }
     fun lastBackup() = store.lastBackup()
 
-    /** Restores are saved right away (not in the background) so a failure can be reported to the person. */
+    /**
+     * Validates the entire backup before modifying state or writing synchronously.
+     * Supports deterministic Merge and Replace modes and checks overflow before replacing.
+     */
     fun restore(json: String, replace: Boolean): Pair<Int, Int> {
-        val (incomingS, incomingT) = store.validateAndDecode(json)
-        val result = if (replace) incomingS to incomingT else {
-            val existingShopIds = shops.map { it.id }.toSet()
-            val mergedS = shops + incomingS.filterNot { it.id in existingShopIds }
-            val existingTxIds = txs.map { it.id }.toSet()
-            val mergedT = txs + incomingT.filterNot { it.id in existingTxIds }
-            mergedS to mergedT
+        val validation = LocalStore.validateBackupJson(json)
+        if (validation is BackupValidationResult.Invalid) {
+            throw IllegalArgumentException(validation.summary)
         }
-        synchronized(saveLock) { pendingSave = null; store.save(result.first, result.second) }
-        shops = result.first; txs = result.second
+        val valid = validation as BackupValidationResult.Valid
+        val merged = LocalStore.applyRestore(
+            existingShops = if (replace) emptyList() else shops,
+            existingTxs = if (replace) emptyList() else txs,
+            incomingShops = valid.shops,
+            incomingTxs = valid.txs,
+            replace = replace
+        )
+        val overflowError = LocalStore.checkLedgerOverflow(merged.shops, merged.txs)
+        if (overflowError != null) {
+            throw IllegalArgumentException(overflowError)
+        }
+        synchronized(saveLock) {
+            pendingSave = null
+            store.save(merged.shops, merged.txs, allowRecoveryOverwrite = replace || storageIssue != null)
+        }
+        shops = merged.shops
+        txs = merged.txs
+        storageIssue = null
+        saveFailed = false
+        saveErrorMessage = null
         recompute()
-        return result.first.size to result.second.size
+        NotificationPreferences.recordDataChange(appContext)
+        return merged.shops.size to merged.txs.size
     }
 
     fun csv(shopId: String? = null): String {
